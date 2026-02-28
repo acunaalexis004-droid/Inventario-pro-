@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Inventario Pro</title>
+<style>
+body{
+    font-family: Arial;
+    background:#f2f2f2;
+    padding:20px;
+}
+h1{
+    text-align:center;
+}
+input, button{
+    padding:8px;
+    margin:5px;
+}
+button{
+    background:#0d6efd;
+    color:white;
+    border:none;
+    cursor:pointer;
+}
+button:hover{
+    background:#084298;
+}
+table{
+    width:100%;
+    margin-top:20px;
+    border-collapse: collapse;
+}
+th, td{
+    border:1px solid #ccc;
+    padding:8px;
+    text-align:center;
+}
+.alerta{
+    color:red;
+    font-weight:bold;
+}
+.resumen{
+    margin-top:15px;
+    font-weight:bold;
+}
+</style>
+</head>
+<body>
+
+<h1>Inventario Pro</h1>
+
+<input type="text" id="nombre" placeholder="Nombre del producto">
+<input type="number" id="cantidad" placeholder="Cantidad">
+<input type="number" id="precioCompra" placeholder="Precio compra">
+<input type="number" id="precioVenta" placeholder="Precio venta">
+<button onclick="agregarProducto()">Agregar</button>
+
+<br>
+<input type="text" id="buscador" placeholder="Buscar producto..." onkeyup="mostrar()">
+
+<table>
+<thead>
+<tr>
+<th>Producto</th>
+<th>Cantidad</th>
+<th>Compra</th>
+<th>Venta</th>
+<th>Ganancia Unidad</th>
+<th>Total Valor</th>
+<th>Acción</th>
+</tr>
+</thead>
+<tbody id="tabla"></tbody>
+</table>
+
+<div class="resumen" id="resumen"></div>
+
+<h2>Historial de Ventas</h2>
+<ul id="historial"></ul>
+
+<script>
+let inventario = JSON.parse(localStorage.getItem("inventarioPro")) || [];
+let historial = JSON.parse(localStorage.getItem("historialVentas")) || [];
+
+function guardar(){
+    localStorage.setItem("inventarioPro", JSON.stringify(inventario));
+    localStorage.setItem("historialVentas", JSON.stringify(historial));
+}
+
+function agregarProducto(){
+    let nombre = document.getElementById("nombre").value.toLowerCase();
+    let cantidad = parseInt(document.getElementById("cantidad").value);
+    let compra = parseFloat(document.getElementById("precioCompra").value);
+    let venta = parseFloat(document.getElementById("precioVenta").value);
+
+    if(!nombre || cantidad<=0 || compra<=0 || venta<=0){
+        alert("Completa todos los campos correctamente");
+        return;
+    }
+
+    let existente = inventario.find(p => p.nombre === nombre);
+
+    if(existente){
+        existente.cantidad += cantidad;
+    }else{
+        inventario.push({nombre, cantidad, compra, venta});
+    }
+
+    guardar();
+    mostrar();
+
+    document.querySelectorAll("input").forEach(i=>i.value="");
+}
+
+function vender(index){
+    let producto = inventario[index];
+
+    if(producto.cantidad > 0){
+        producto.cantidad--;
+        historial.push("Vendiste 1 " + producto.nombre + " - Ganancia: $" + (producto.venta - producto.compra));
+    }
+
+    if(producto.cantidad === 0){
+        inventario.splice(index,1);
+    }
+
+    guardar();
+    mostrar();
+}
+
+function mostrar(){
+    let tabla = document.getElementById("tabla");
+    let filtro = document.getElementById("buscador").value.toLowerCase();
+    tabla.innerHTML="";
+    let totalInventario=0;
+    let totalGanancia=0;
+
+    inventario
+    .filter(p=>p.nombre.includes(filtro))
+    .forEach((producto,index)=>{
+        let gananciaUnidad = producto.venta - producto.compra;
+        let total = producto.cantidad * producto.compra;
+        totalInventario += total;
+        totalGanancia += producto.cantidad * gananciaUnidad;
+
+        tabla.innerHTML+=`
+        <tr>
+            <td>${producto.nombre}</td>
+            <td ${producto.cantidad<=3 ? "class='alerta'" : ""}>
+                ${producto.cantidad}
+                <button onclick="alert('Hay ${producto.cantidad} unidades')">Cantidad</button>
+            </td>
+            <td>$${producto.compra}</td>
+            <td>$${producto.venta}</td>
+            <td>$${gananciaUnidad}</td>
+            <td>$${total}</td>
+            <td>
+                <button onclick="vender(${index})">Vender</button>
+            </td>
+        </tr>
+        `;
+    });
+
+    document.getElementById("resumen").innerHTML=
+    "Valor total inventario: $" + totalInventario +
+    " | Ganancia potencial: $" + totalGanancia;
+
+    mostrarHistorial();
+}
+
+function mostrarHistorial(){
+    let lista=document.getElementById("historial");
+    lista.innerHTML="";
+    historial.slice().reverse().forEach(item=>{
+        lista.innerHTML+=`<li>${item}</li>`;
+    });
+}
+
+mostrar();
+</script>
+
+</body>
+</html>
